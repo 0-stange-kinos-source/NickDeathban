@@ -1,7 +1,10 @@
 package nickdeathban;
 
 import java.util.*;
+import org.bukkit.BanEntry;
 import org.bukkit.BanList;
+import org.bukkit.ban.ProfileBanList;
+import org.bukkit.profile.PlayerProfile;
 import io.papermc.paper.ban.BanListType;
 
 import org.bukkit.Bukkit;
@@ -50,8 +53,8 @@ final class DeathbanCommand implements TabExecutor {
 
     private boolean unban(String name) {
         boolean done = false;
-        var bans = Bukkit.getBanList(BanListType.PROFILE);
-        for (var en : new ArrayList<>(bans.getBanEntries())) {
+        ProfileBanList bans = Bukkit.getBanList(BanListType.PROFILE);
+        for (BanEntry<PlayerProfile> en : new ArrayList<>(bans.getEntries())) {
             String n = en.getBanTarget().getName();
             if (n != null && n.equalsIgnoreCase(name)) { bans.pardon(en.getBanTarget()); done = true; }
         }
@@ -110,7 +113,8 @@ final class DeathbanCommand implements TabExecutor {
                 case "bypass": return pl.match(a[1], List.of("add", "remove", "list"));
                 case "unban": {
                     List<String> names = new ArrayList<>();
-                    for (var en : Bukkit.getBanList(BanListType.PROFILE).getBanEntries()) {
+                    ProfileBanList bans = Bukkit.getBanList(BanListType.PROFILE);
+                    for (BanEntry<PlayerProfile> en : bans.getEntries()) {
                         String n = en.getBanTarget().getName();
                         if (n != null) names.add(n);
                     }
