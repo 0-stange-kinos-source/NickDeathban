@@ -6,8 +6,8 @@ description: Plain-text nicknames and temporary deathbans with bot support
 softdepend: [PlaceholderAPI, LuckPerms, Essentials, TAB, VexBot]
 commands:
   nick:
-    description: Change or reset your nickname
-    usage: /nick <name|random|off|reset>
+    description: Change or reset a nickname
+    usage: /nick <name|random|off|reset> [player]
     permission: nickdeathban.nick
   deathban:
     description: Manage the deathban system
@@ -19,11 +19,14 @@ permissions:
     children:
       nickdeathban.nick: true
       nickdeathban.nick.random: true
+      nickdeathban.nick.others: true
       nickdeathban.deathban.admin: true
       nickdeathban.deathban.bypass: true
   nickdeathban.nick:
     default: op
   nickdeathban.nick.random:
+    default: op
+  nickdeathban.nick.others:
     default: op
   nickdeathban.deathban.admin:
     default: op
