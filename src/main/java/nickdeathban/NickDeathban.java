@@ -7,8 +7,8 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.BanList;
 import org.bukkit.Bukkit;
-import org.bukkit.BanListType;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
@@ -38,7 +38,10 @@ public final class NickDeathban extends JavaPlugin implements Listener {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(dataFile);
         ConfigurationSection s = y.getConfigurationSection("nicks");
         if (s != null) for (String k : s.getKeys(false)) {
-            try { String v = s.getString(k); if (v != null) { nicks.put(UUID.fromString(k), v); usedLower.add(v.toLowerCase(Locale.ROOT)); } } catch (IllegalArgumentException ignored) { }
+            try {
+                String v = s.getString(k);
+                if (v != null) { nicks.put(UUID.fromString(k), v); usedLower.add(v.toLowerCase(Locale.ROOT)); }
+            } catch (IllegalArgumentException ignored) { }
         }
         for (String b : y.getStringList("bypass")) {
             try { bypass.add(UUID.fromString(b)); } catch (IllegalArgumentException ignored) { }
@@ -59,6 +62,18 @@ public final class NickDeathban extends JavaPlugin implements Listener {
     public void onDisable() { save(false); }
 
     static boolean isBot(Player p) { return p.hasMetadata("NPC") || Bukkit.getPlayer(p.getUniqueId()) == null; }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static BanList profileBans() { return Bukkit.getBanList(BanList.Type.PROFILE); }
+
+    static String targetName(Object t) {
+        return t instanceof org.bukkit.profile.PlayerProfile pp ? pp.getName() : null;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private void addBan(Object profile, Duration d) {
+        profileBans().addBan(profile, raw("ban-reason"), d, "NickDeathban");
+    }
 
     void addKnown(UUID u, String n) { known.put(u, n); knownLower.add(n.toLowerCase(Locale.ROOT)); }
 
@@ -100,9 +115,13 @@ public final class NickDeathban extends JavaPlugin implements Listener {
 
         String target = n != null ? n : realName(p);
         if (!p.getName().equals(target)) {
-            var np = Bukkit.createProfile(u, target);
-            np.setProperties(p.getPlayerProfile().getProperties());
-            p.setPlayerProfile(np);
+            try {
+                var np = Bukkit.createProfile(u, target);
+                np.setProperties(p.getPlayerProfile().getProperties());
+                p.setPlayerProfile(np);
+            } catch (Exception e) {
+                getLogger().warning("Nametag update failed: " + e.getMessage());
+            }
         }
     }
 
@@ -110,6 +129,7 @@ public final class NickDeathban extends JavaPlugin implements Listener {
         if (name == null) nicks.remove(p.getUniqueId());
         else { nicks.put(p.getUniqueId(), name); usedLower.add(name.toLowerCase(Locale.ROOT)); }
         apply(p);
+        Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) apply(p); }, 2L);
         save(true);
     }
 
@@ -196,8 +216,7 @@ public final class NickDeathban extends JavaPlugin implements Listener {
         if (p.hasPermission("nickdeathban.deathban.bypass") || bypass.contains(p.getUniqueId())) return;
         long parsed = parse(getConfig().getString("deathban.duration", "1d"));
         final long secs = parsed < 0 ? 86400 : parsed;
-        var bans = Bukkit.getBanList(BanListType.PROFILE);
-        bans.addBan(Bukkit.createProfile(p.getUniqueId(), realName(p)), raw("ban-reason"), Duration.ofSeconds(secs), "NickDeathban");
+        addBan(Bukkit.createProfile(p.getUniqueId(), realName(p)), Duration.ofSeconds(secs));
         Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) p.kick(comp("kick-message", "%time%", fmt(secs))); });
     }
 }
