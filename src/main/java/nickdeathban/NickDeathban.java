@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import com.destroystokyo.paper.profile.PlayerProfile;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
@@ -25,6 +26,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class NickDeathban extends JavaPlugin implements Listener {
     static final LegacyComponentSerializer LS = LegacyComponentSerializer.legacyAmpersand();
     final Map<UUID, String> nicks = new ConcurrentHashMap<>();
+    final Map<UUID, String> realNames = new ConcurrentHashMap<>();
     final Set<UUID> bypass = ConcurrentHashMap.newKeySet();
     final Map<UUID, String> known = new ConcurrentHashMap<>();
     final Set<String> knownLower = ConcurrentHashMap.newKeySet();
@@ -39,6 +41,10 @@ public final class NickDeathban extends JavaPlugin implements Listener {
         ConfigurationSection s = y.getConfigurationSection("nicks");
         if (s != null) for (String k : s.getKeys(false)) {
             try { String v = s.getString(k); if (v != null) nicks.put(UUID.fromString(k), v); } catch (IllegalArgumentException ignored) { }
+        }
+        ConfigurationSection r = y.getConfigurationSection("realNames");
+        if (r != null) for (String k : r.getKeys(false)) {
+            try { String v = r.getString(k); if (v != null) realNames.put(UUID.fromString(k), v); } catch (IllegalArgumentException ignored) { }
         }
         for (String b : y.getStringList("bypass")) {
             try { bypass.add(UUID.fromString(b)); } catch (IllegalArgumentException ignored) { }
@@ -63,10 +69,12 @@ public final class NickDeathban extends JavaPlugin implements Listener {
 
     void save(boolean async) {
         Map<UUID, String> n = new HashMap<>(nicks);
+        Map<UUID, String> rn = new HashMap<>(realNames);
         List<String> b = bypass.stream().map(UUID::toString).toList();
         Runnable r = () -> {
             YamlConfiguration y = new YamlConfiguration();
             n.forEach((k, v) -> y.set("nicks." + k, v));
+            rn.forEach((k, v) -> y.set("realNames." + k, v));
             y.set("bypass", b);
             synchronized (io) {
                 try { getDataFolder().mkdirs(); y.save(dataFile); } catch (IOException e) { getLogger().warning("data.yml: " + e.getMessage()); }
@@ -86,7 +94,15 @@ public final class NickDeathban extends JavaPlugin implements Listener {
     void say(CommandSender s, String key, String... kv) { s.sendMessage(LS.deserialize(raw("prefix") + raw(key, kv))); }
 
     void apply(Player p) {
-        String n = nicks.get(p.getUniqueId());
+        UUID u = p.getUniqueId();
+        String real = realNames.computeIfAbsent(u, id -> p.getName());
+        String n = nicks.get(u);
+        String targetName = n != null ? n : real;
+        if (targetName != null && !p.getName().equals(targetName)) {
+            PlayerProfile prof = Bukkit.createProfile(u, targetName);
+            prof.setProperties(p.getPlayerProfile().getProperties());
+            p.setPlayerProfile(prof);
+        }
         Component c = n == null ? null : Component.text(n);
         p.displayName(c);
         p.customName(c);
@@ -94,6 +110,7 @@ public final class NickDeathban extends JavaPlugin implements Listener {
     }
 
     void setNick(Player p, String name) {
+        realNames.putIfAbsent(p.getUniqueId(), p.getName());
         if (name == null) nicks.remove(p.getUniqueId()); else nicks.put(p.getUniqueId(), name);
         apply(p);
         save(true);
@@ -101,7 +118,8 @@ public final class NickDeathban extends JavaPlugin implements Listener {
 
     boolean taken(String name, Player self) {
         String l = name.toLowerCase(Locale.ROOT);
-        if (l.equalsIgnoreCase(self.getName())) return false;
+        String real = realNames.getOrDefault(self.getUniqueId(), self.getName());
+        if (l.equalsIgnoreCase(real)) return false;
         if (knownLower.contains(l)) return true;
         for (Player o : Bukkit.getOnlinePlayers()) if (o.getName().equalsIgnoreCase(name) && !o.equals(self)) return true;
         for (Map.Entry<UUID, String> e : nicks.entrySet())
@@ -161,9 +179,9 @@ public final class NickDeathban extends JavaPlugin implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         if (isBot(p)) return;
+        realNames.put(p.getUniqueId(), p.getName());
         addKnown(p.getUniqueId(), p.getName());
-        if (nicks.containsKey(p.getUniqueId()))
-            Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) apply(p); }, 1L);
+        if (nicks.containsKey(p.getUniqueId())) apply(p);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
