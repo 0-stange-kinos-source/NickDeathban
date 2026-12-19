@@ -1,0 +1,31 @@
+name: NickDeathban
+version: 1.0.0
+main: nickdeathban.NickDeathban
+api-version: '1.21'
+description: Plain-text nicknames and temporary deathbans with bot support
+softdepend: [PlaceholderAPI, LuckPerms, Essentials, TAB, VexBot]
+commands:
+  nick:
+    description: Change or reset your nickname
+    usage: /nick <name|random|off|reset>
+    permission: nickdeathban.nick
+  deathban:
+    description: Manage the deathban system
+    usage: /deathban <enable|disable|time|status|unban|bypass>
+    permission: nickdeathban.deathban.admin
+permissions:
+  nickdeathban.*:
+    default: op
+    children:
+      nickdeathban.nick: true
+      nickdeathban.nick.random: true
+      nickdeathban.deathban.admin: true
+      nickdeathban.deathban.bypass: true
+  nickdeathban.nick:
+    default: op
+  nickdeathban.nick.random:
+    default: op
+  nickdeathban.deathban.admin:
+    default: op
+  nickdeathban.deathban.bypass:
+    default: op
