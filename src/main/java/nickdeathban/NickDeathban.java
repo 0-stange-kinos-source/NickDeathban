@@ -56,10 +56,22 @@ public final class NickDeathban extends JavaPlugin implements Listener {
         getCommand("deathban").setExecutor(dc);
         getCommand("deathban").setTabCompleter(dc);
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) new Papi(this).register();
+        for (Player p : Bukkit.getOnlinePlayers()) if (!isBot(p) && nicks.containsKey(p.getUniqueId())) apply(p);
     }
 
     @Override
-    public void onDisable() { save(false); }
+    public void onDisable() {
+        if (!Bukkit.isStopping()) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (isBot(p) || !nicks.containsKey(p.getUniqueId())) continue;
+                setProfileName(p, realName(p));
+                p.displayName(null);
+                p.customName(null);
+                p.playerListName(null);
+            }
+        }
+        save(false);
+    }
 
     static boolean isBot(Player p) { return p.hasMetadata("NPC") || Bukkit.getPlayer(p.getUniqueId()) == null; }
 
@@ -78,6 +90,14 @@ public final class NickDeathban extends JavaPlugin implements Listener {
     void addKnown(UUID u, String n) { known.put(u, n); knownLower.add(n.toLowerCase(Locale.ROOT)); }
 
     String realName(Player p) { return known.getOrDefault(p.getUniqueId(), p.getName()); }
+
+    Player findPlayer(String name) {
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (isBot(o)) continue;
+            if (o.getName().equalsIgnoreCase(name) || realName(o).equalsIgnoreCase(name) || name.equalsIgnoreCase(nicks.get(o.getUniqueId()))) return o;
+        }
+        return null;
+    }
 
     void save(boolean async) {
         Map<UUID, String> n = new HashMap<>(nicks);
@@ -105,24 +125,30 @@ public final class NickDeathban extends JavaPlugin implements Listener {
 
     void say(CommandSender s, String key, String... kv) { s.sendMessage(LS.deserialize(raw("prefix") + raw(key, kv))); }
 
+    void setProfileName(Player p, String target) {
+        try {
+            if (target.equals(p.getPlayerProfile().getName())) return;
+            var np = Bukkit.createProfile(p.getUniqueId(), target);
+            np.setProperties(p.getPlayerProfile().getProperties());
+            p.setPlayerProfile(np);
+        } catch (Exception e) {
+            getLogger().warning("Nametag update failed: " + e.getMessage());
+        }
+    }
+
     void apply(Player p) {
-        UUID u = p.getUniqueId();
-        String n = nicks.get(u);
+        String n = nicks.get(p.getUniqueId());
+        setProfileName(p, n != null ? n : realName(p));
         Component c = n == null ? null : Component.text(n);
         p.displayName(c);
         p.customName(c);
         p.playerListName(c);
+    }
 
-        String target = n != null ? n : realName(p);
-        if (!p.getName().equals(target)) {
-            try {
-                var np = Bukkit.createProfile(u, target);
-                np.setProperties(p.getPlayerProfile().getProperties());
-                p.setPlayerProfile(np);
-            } catch (Exception e) {
-                getLogger().warning("Nametag update failed: " + e.getMessage());
-            }
-        }
+    void refreshLater(Player p) {
+        if (!nicks.containsKey(p.getUniqueId())) return;
+        Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) apply(p); }, 1L);
+        Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) apply(p); }, 20L);
     }
 
     void setNick(Player p, String name) {
@@ -144,8 +170,8 @@ public final class NickDeathban extends JavaPlugin implements Listener {
     }
 
     UUID resolve(String name) {
-        Player p = Bukkit.getPlayerExact(name);
-        if (p != null && !isBot(p)) return p.getUniqueId();
+        Player p = findPlayer(name);
+        if (p != null) return p.getUniqueId();
         for (Map.Entry<UUID, String> e : known.entrySet()) if (e.getValue().equalsIgnoreCase(name)) return e.getKey();
         OfflinePlayer o = Bukkit.getOfflinePlayerIfCached(name);
         if (o != null) return o.getUniqueId();
@@ -196,8 +222,7 @@ public final class NickDeathban extends JavaPlugin implements Listener {
         Player p = e.getPlayer();
         if (isBot(p)) return;
         addKnown(p.getUniqueId(), p.getName());
-        if (nicks.containsKey(p.getUniqueId()))
-            Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) apply(p); }, 1L);
+        refreshLater(p);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
