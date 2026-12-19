@@ -16,7 +16,7 @@ final class Papi extends PlaceholderExpansion {
     @Override
     public String onRequest(OfflinePlayer o, String params) {
         if (o == null) return "";
-        String real = o.getName() == null ? "" : o.getName();
+        String real = pl.known.getOrDefault(o.getUniqueId(), o.getName() == null ? "" : o.getName());
         return switch (params.toLowerCase()) {
             case "nick" -> pl.nicks.getOrDefault(o.getUniqueId(), real);
             case "realname" -> real;
