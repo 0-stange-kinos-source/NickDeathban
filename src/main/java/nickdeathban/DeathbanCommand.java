@@ -2,7 +2,8 @@ package nickdeathban;
 
 import java.util.*;
 import org.bukkit.BanList;
-import org.bukkit.BanListType;
+import io.papermc.paper.ban.BanListType;
+
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
