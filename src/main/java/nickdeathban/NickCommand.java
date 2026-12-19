@@ -21,34 +21,43 @@ final class NickCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
-        if (!(s instanceof Player p)) { pl.say(s, "player-only"); return true; }
-        if (a.length != 1) { pl.say(s, "nick-usage"); return true; }
+        if (a.length < 1 || a.length > 2) { pl.say(s, "nick-usage"); return true; }
+        Player target;
+        if (a.length == 2) {
+            target = Bukkit.getPlayerExact(a[1]);
+            if (target == null) { pl.say(s, "unknown-player", "%player%", a[1]); return true; }
+        } else {
+            if (!(s instanceof Player p)) { pl.say(s, "player-only"); return true; }
+            target = p;
+        }
         String n = a[0];
         if (n.equalsIgnoreCase("off") || n.equalsIgnoreCase("reset")) {
-            pl.setNick(p, null);
-            pl.say(s, "nick-reset");
+            pl.setNick(target, null);
+            pl.say(s, "nick-reset", "%player%", target.getName());
+            if (!target.equals(s)) pl.say(target, "nick-reset");
         } else if (n.equalsIgnoreCase("random")) {
-            if (!p.hasPermission("nickdeathban.nick.random")) { pl.say(s, "no-permission"); return true; }
-            random(p);
+            if (!s.hasPermission("nickdeathban.nick.random")) { pl.say(s, "no-permission"); return true; }
+            random(s, target);
         } else if (!n.matches("[A-Za-z0-9_]{3,16}")) {
             pl.say(s, "nick-invalid");
-        } else if (pl.taken(n, p)) {
+        } else if (pl.taken(n, target)) {
             pl.say(s, "nick-taken");
         } else {
-            pl.setNick(p, n);
-            pl.say(s, "nick-set", "%nick%", n);
+            pl.setNick(target, n);
+            pl.say(s, "nick-set", "%nick%", n, "%player%", target.getName());
+            if (!target.equals(s)) pl.say(target, "nick-set", "%nick%", n);
         }
         return true;
     }
 
-    private void random(Player p) {
+    private void random(CommandSender s, Player target) {
         Set<String> ex = new HashSet<>(pl.knownLower);
         for (Player o : Bukkit.getOnlinePlayers()) ex.add(o.getName().toLowerCase(Locale.ROOT));
         for (String v : pl.nicks.values()) ex.add(v.toLowerCase(Locale.ROOT));
         List<String> pool = new ArrayList<>(Arrays.asList(POOL));
         pool.removeIf(x -> ex.contains(x.toLowerCase(Locale.ROOT)));
         Collections.shuffle(pool);
-        pl.say(p, "nick-searching");
+        pl.say(s, "nick-searching");
         Bukkit.getScheduler().runTaskAsynchronously(pl, () -> {
             String found = null;
             for (String cand : pool) {
@@ -56,20 +65,28 @@ final class NickCommand implements TabExecutor {
             }
             String f = found;
             Bukkit.getScheduler().runTask(pl, () -> {
-                if (!p.isOnline()) return;
-                if (f == null) { pl.say(p, "nick-none"); return; }
-                if (pl.taken(f, p)) { pl.say(p, "nick-taken"); return; }
-                pl.setNick(p, f);
-                pl.say(p, "nick-set", "%nick%", f);
+                if (!target.isOnline()) return;
+                if (f == null) { pl.say(s, "nick-none"); return; }
+                if (pl.taken(f, target)) { pl.say(s, "nick-taken"); return; }
+                pl.setNick(target, f);
+                pl.say(s, "nick-set", "%nick%", f, "%player%", target.getName());
+                if (!target.equals(s)) pl.say(target, "nick-set", "%nick%", f);
             });
         });
     }
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
-        if (a.length != 1) return List.of();
-        List<String> o = new ArrayList<>(List.of("off", "reset"));
-        if (s.hasPermission("nickdeathban.nick.random")) o.add("random");
-        return pl.match(a[0], o);
+        if (a.length == 1) {
+            List<String> o = new ArrayList<>(List.of("off", "reset"));
+            if (s.hasPermission("nickdeathban.nick.random")) o.add("random");
+            return pl.match(a[0], o);
+        }
+        if (a.length == 2) {
+            List<String> names = new ArrayList<>();
+            for (Player p : Bukkit.getOnlinePlayers()) names.add(p.getName());
+            return pl.match(a[1], names);
+        }
+        return List.of();
     }
 }
