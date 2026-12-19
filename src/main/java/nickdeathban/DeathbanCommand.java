@@ -4,7 +4,7 @@ import java.util.*;
 import org.bukkit.BanEntry;
 import org.bukkit.BanList;
 import org.bukkit.ban.ProfileBanList;
-import org.bukkit.profile.PlayerProfile;
+import com.destroystokyo.paper.profile.PlayerProfile;
 import io.papermc.paper.ban.BanListType;
 
 import org.bukkit.Bukkit;
@@ -51,10 +51,11 @@ final class DeathbanCommand implements TabExecutor {
         return true;
     }
 
+    @SuppressWarnings("unchecked")
     private boolean unban(String name) {
         boolean done = false;
         ProfileBanList bans = Bukkit.getBanList(BanListType.PROFILE);
-        for (BanEntry<PlayerProfile> en : new ArrayList<>(bans.getEntries())) {
+        for (BanEntry<PlayerProfile> en : new ArrayList<>((Set<BanEntry<PlayerProfile>>) (Set<?>) bans.getEntries())) {
             String n = en.getBanTarget().getName();
             if (n != null && n.equalsIgnoreCase(name)) { bans.pardon(en.getBanTarget()); done = true; }
         }
@@ -103,6 +104,7 @@ final class DeathbanCommand implements TabExecutor {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
         if (!s.hasPermission("nickdeathban.deathban.admin")) return List.of();
         if (a.length == 1) return pl.match(a[0], List.of("enable", "disable", "time", "status", "unban", "bypass"));
@@ -114,7 +116,7 @@ final class DeathbanCommand implements TabExecutor {
                 case "unban": {
                     List<String> names = new ArrayList<>();
                     ProfileBanList bans = Bukkit.getBanList(BanListType.PROFILE);
-                    for (BanEntry<PlayerProfile> en : bans.getEntries()) {
+                    for (BanEntry<PlayerProfile> en : (Set<BanEntry<PlayerProfile>>) (Set<?>) bans.getEntries()) {
                         String n = en.getBanTarget().getName();
                         if (n != null) names.add(n);
                     }
