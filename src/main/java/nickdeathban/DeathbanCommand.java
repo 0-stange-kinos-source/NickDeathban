@@ -127,7 +127,7 @@ final class DeathbanCommand implements TabExecutor {
         if (a.length == 3 && sub.equals("bypass")) {
             if (a[1].equalsIgnoreCase("add")) {
                 List<String> names = new ArrayList<>();
-                for (Player p : Bukkit.getOnlinePlayers()) if (!NickDeathban.isBot(p)) names.add(p.getName());
+                for (Player p : Bukkit.getOnlinePlayers()) if (!NickDeathban.isBot(p)) names.add(pl.realName(p));
                 return pl.match(a[2], names);
             }
             if (a[1].equalsIgnoreCase("remove")) return pl.match(a[2], bypassNames());
